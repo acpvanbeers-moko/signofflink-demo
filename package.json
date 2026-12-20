@@ -1,0 +1,24 @@
+{
+  "name": "signofflink",
+  "version": "1.0.0",
+  "description": "SignOffLink — campaign approval and sign-off gatekeeper demo with waitlist",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "build": "node --check server.js && node --check lib/db.js && node --check lib/pages.js && node --check lib/templates.js && node --check lib/escape.js",
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node scripts/e2e.mjs"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "multer": "^2.5.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

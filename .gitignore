@@ -1,0 +1,9 @@
+node_modules/
+data/*.db
+data/*.db-*
+data/uploads/*
+!data/uploads/.gitkeep
+.env
+.DS_Store
+playwright-report/
+test-results/
