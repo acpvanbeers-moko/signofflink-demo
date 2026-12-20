@@ -21,9 +21,9 @@ The app binds to `0.0.0.0:$PORT` (default `3000`). On startup it creates the SQL
 - Build command: `npm ci && npm run build`
 - Start command: `npm start`
 - Health check path: `/health`
-- Environment variables: none required. Render sets `PORT` automatically.
+- Environment variables: Render sets `PORT` automatically. Set `DATABASE_URL` to a Render Postgres connection string to keep waitlist sign-ups across restarts. Prefer the Internal Database URL on Render.
 
-Free-tier filesystems are ephemeral, so waitlist rows and demo campaigns reset on restart. Startup recreates the schema and sample campaigns.
+Free-tier filesystems are ephemeral, so demo campaigns reset on restart. Startup recreates the schema and sample campaigns. When `DATABASE_URL` is set, waitlist sign-ups are stored in Postgres and survive redeploys.
 
 - Homepage + demo dashboard: `/`
 - Live client demo: `/demo/live`

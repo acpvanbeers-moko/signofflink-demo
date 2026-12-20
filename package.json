@@ -5,7 +5,7 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "build": "node --check server.js && node --check lib/db.js && node --check lib/pages.js && node --check lib/templates.js && node --check lib/escape.js",
+    "build": "node --check server.js && node --check lib/db.js && node --check lib/pages.js && node --check lib/templates.js && node --check lib/escape.js && node --check lib/waitlist.js",
     "start": "node server.js",
     "dev": "node server.js",
     "test": "node scripts/e2e.mjs"
@@ -16,7 +16,8 @@
   "dependencies": {
     "better-sqlite3": "^11.8.1",
     "express": "^4.21.2",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "playwright": "^1.66.1"

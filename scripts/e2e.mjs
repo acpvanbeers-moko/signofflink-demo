@@ -19,6 +19,13 @@ async function json(path, options) {
 async function main() {
   const health = await json("/api/health");
   assert(health.res.ok && health.body.ok, "health check failed");
+  assert(
+    health.body.waitlistStorage === "sqlite" || health.body.waitlistStorage === "postgres",
+    "waitlistStorage missing from health"
+  );
+  assert(!JSON.stringify(health.body).includes("postgres://"), "health leaked a database URL");
+  const plainHealth = await fetch(`${BASE}/health`);
+  assert(plainHealth.ok && (await plainHealth.text()) === "ok", "/health should return ok");
 
   const home = await fetch(`${BASE}/`);
   const homeHtml = await home.text();

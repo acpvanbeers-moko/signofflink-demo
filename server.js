@@ -7,7 +7,6 @@ import {
   DATA_DIR,
   UPLOAD_DIR,
   addEvent,
-  addWaitlistSignup,
   createCampaign,
   getCampaignById,
   getCampaignByToken,
@@ -17,8 +16,13 @@ import {
   listEvents,
   reconcileCampaign,
   updateCampaign,
-  waitlistCount,
 } from "./lib/db.js";
+import {
+  addWaitlistSignup,
+  initWaitlistStore,
+  waitlistCount,
+  waitlistStorage,
+} from "./lib/waitlist.js";
 import {
   campaignPage,
   homePage,
@@ -200,15 +204,19 @@ function recordOpen(campaign) {
 }
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "signofflink" });
+  res.json({ ok: true, service: "signofflink", waitlistStorage: waitlistStorage() });
 });
 
 app.get("/health", (_req, res) => {
   res.status(200).send("ok");
 });
 
-app.get("/api/waitlist/count", (_req, res) => {
-  res.json({ count: waitlistCount() });
+app.get("/api/waitlist/count", async (_req, res, next) => {
+  try {
+    res.json({ count: await waitlistCount() });
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.get("/api/templates", (_req, res) => {
@@ -286,28 +294,36 @@ function handleCreate(req, res) {
 app.post("/campaigns", upload.single("previewFile"), handleCreate);
 app.post("/api/campaigns", upload.single("previewFile"), handleCreate);
 
-app.post("/api/waitlist", (req, res) => {
-  const email = String(req.body.email || "")
-    .trim()
-    .toLowerCase();
-  const agencyType = String(req.body.agencyType || "").trim();
-  const wouldPay = req.body.wouldPay === true || req.body.wouldPay === "1" || req.body.wouldPay === "on";
-  if (!isEmail(email)) return res.status(400).json({ error: "A valid work email is required." });
-  addWaitlistSignup({ email, agencyType, wouldPay });
-  res.status(201).json({ ok: true, count: waitlistCount() });
+app.post("/api/waitlist", async (req, res, next) => {
+  try {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+    const agencyType = String(req.body.agencyType || "").trim();
+    const wouldPay = req.body.wouldPay === true || req.body.wouldPay === "1" || req.body.wouldPay === "on";
+    if (!isEmail(email)) return res.status(400).json({ error: "A valid work email is required." });
+    await addWaitlistSignup({ email, agencyType, wouldPay });
+    res.status(201).json({ ok: true, count: await waitlistCount() });
+  } catch (err) {
+    next(err);
+  }
 });
 
-app.post("/waitlist", (req, res) => {
-  const email = String(req.body.email || "")
-    .trim()
-    .toLowerCase();
-  const agencyType = String(req.body.agencyType || "").trim();
-  const wouldPay = req.body.wouldPay === "1" || req.body.wouldPay === "on";
-  if (!isEmail(email)) {
-    return res.redirect(`/?error=${encodeURIComponent("A valid work email is required.")}#waitlist`);
+app.post("/waitlist", async (req, res, next) => {
+  try {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+    const agencyType = String(req.body.agencyType || "").trim();
+    const wouldPay = req.body.wouldPay === "1" || req.body.wouldPay === "on";
+    if (!isEmail(email)) {
+      return res.redirect(`/?error=${encodeURIComponent("A valid work email is required.")}#waitlist`);
+    }
+    await addWaitlistSignup({ email, agencyType, wouldPay });
+    res.redirect("/waitlist/thanks");
+  } catch (err) {
+    next(err);
   }
-  addWaitlistSignup({ email, agencyType, wouldPay });
-  res.redirect("/waitlist/thanks");
 });
 
 function decide(campaign, status, note) {
@@ -450,21 +466,25 @@ app.get("/waitlist/thanks", (_req, res) => {
   res.send(waitlistThanksPage());
 });
 
-app.get("/", (req, res) => {
-  const flash = req.query.error
-    ? { type: "error", message: String(req.query.error) }
-    : req.query.joined
-      ? { message: "You're on the list." }
-      : null;
-  const campaigns = listCampaigns().map((c) => reconcileCampaign(c));
-  res.send(
-    homePage({
-      campaigns,
-      origin: originOf(req),
-      waitlistCount: waitlistCount(),
-      flash,
-    })
-  );
+app.get("/", async (req, res, next) => {
+  try {
+    const flash = req.query.error
+      ? { type: "error", message: String(req.query.error) }
+      : req.query.joined
+        ? { message: "You're on the list." }
+        : null;
+    const campaigns = listCampaigns().map((c) => reconcileCampaign(c));
+    res.send(
+      homePage({
+        campaigns,
+        origin: originOf(req),
+        waitlistCount: await waitlistCount(),
+        flash,
+      })
+    );
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use((err, _req, res, _next) => {
@@ -474,6 +494,14 @@ app.use((err, _req, res, _next) => {
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
-app.listen(PORT, HOST, () => {
-  console.log(`SignOffLink running on http://${HOST}:${PORT}`);
+async function start() {
+  const storage = await initWaitlistStore();
+  app.listen(PORT, HOST, () => {
+    console.log(`SignOffLink running on http://${HOST}:${PORT} (waitlist: ${storage})`);
+  });
+}
+
+start().catch((err) => {
+  console.error("Failed to start SignOffLink", err);
+  process.exit(1);
 });
